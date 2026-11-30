@@ -1,30 +1,30 @@
 # Final Project Part II
 
 Valentina Montaño Sánchez  
-Procesamiento de Datos Masivos | ITESO
+Big Data | ITESO
 
-Aplicación de streaming que genera lecturas ficticias de temperatura y humedad,
-las envía a Kafka y guarda resúmenes por minuto y ubicación en PostgreSQL.
+This project generates fictional temperature and humidity readings, sends them
+to Kafka and saves summaries by minute and location in PostgreSQL.
 
-## Archivos
+## Files
 
-- `sensor_producer.py`: genera una lectura cada dos segundos y la envía a Kafka.
-- `sensor_consumer.py`: procesa las lecturas con Spark Structured Streaming.
-- `schema.sql`: crea las tablas de PostgreSQL.
-- `query.sql`: consulta los resúmenes guardados.
-- `valentinamontano/spark_utils.py`: utilidad de Spark usada en las prácticas.
+- `sensor_producer.py`: sends one reading to Kafka every two seconds.
+- `sensor_consumer.py`: processes the readings with Spark Structured Streaming.
+- `schema.sql`: creates the PostgreSQL tables.
+- `query.sql`: reads the saved summaries.
+- `valentinamontano/spark_utils.py`: Spark utility used in the class labs.
 
-## Entorno
+## Setup
 
-Se utilizan los contenedores de las prácticas de clase, conectados a
-`spark-cluster_default`: Spark, Kafka, ZooKeeper y PostgreSQL.
-El proyecto usa Spark 4.1.3 y el driver PostgreSQL 42.7.13.
+The project uses the class Docker containers for Spark, Kafka, ZooKeeper and
+PostgreSQL on the `spark-cluster_default` network. It uses Spark 4.1.3 and the
+PostgreSQL JDBC driver 42.7.13.
 
 Topic: `valentina-sensor-readings`  
-Broker dentro de Docker: `kafka:9093`  
-Base de datos: `final_streaming_valentina`
+Broker inside Docker: `kafka:9093`  
+Database: `final_streaming_valentina`
 
-Crear el topic una sola vez desde la terminal de la Mac:
+Create the topic once from the Mac terminal:
 
 ```sh
 docker exec kafka-kafka-1 /opt/kafka/bin/kafka-topics.sh \
@@ -33,7 +33,7 @@ docker exec kafka-kafka-1 /opt/kafka/bin/kafka-topics.sh \
   --topic valentina-sensor-readings
 ```
 
-Crear una base nueva y aplicar el esquema desde la carpeta del proyecto:
+For a new database, run these commands from the project directory:
 
 ```sh
 docker exec postgres-iteso createdb -U postgres final_streaming_valentina
@@ -41,22 +41,22 @@ docker exec -i postgres-iteso psql -U postgres \
   -d final_streaming_valentina < schema.sql
 ```
 
-La base y las tablas ya están creadas en la computadora utilizada para el reporte.
+The database and tables already exist on the computer used for the report.
 
-## Ejecutar el consumidor
+## Run the consumer
 
-Copiar estos archivos a `spark/src/final_streaming_valentina` del repositorio
-local del curso. Esa carpeta se monta en el contenedor como
+Copy the project files to `spark/src/final_streaming_valentina` in the local
+course repository. This directory is mounted in the Spark container at
 `/opt/spark/work-dir/src/final_streaming_valentina`.
 
-Dentro del contenedor de Spark y desde esa carpeta, instalar las dependencias:
+Inside the Spark container, from that directory:
 
 ```sh
 python3 -m pip install -r requirements.txt
 ```
 
-Copiar `.env.example` como `.env` y completar los datos de conexión locales.
-El archivo `.env` queda excluido del repositorio.
+Copy `.env.example` to `.env` and enter the local database credentials.
+The real `.env` file is excluded from Git.
 
 ```sh
 set -a
@@ -72,27 +72,26 @@ export PYSPARK_PYTHON=python3
   sensor_consumer.py
 ```
 
-## Ejecutar el productor
+## Run the producer
 
-En otra terminal, dentro del mismo contenedor y carpeta:
+In a second terminal, inside the same container and directory:
 
 ```sh
 python3 -u sensor_producer.py
 ```
 
-El productor continúa hasta Ctrl+C. La opción `--records 60` limita el envío a
-60 lecturas, como en la ejecución del reporte.
+The producer runs until Ctrl+C. Use `--records 60` to limit the run to
+60 readings, as in the report.
 
-## Consultar los resultados
+## Read the results
 
-Desde la terminal de la Mac, en la carpeta del proyecto:
+From the Mac terminal, in the project directory:
 
 ```sh
 docker exec -i postgres-iteso psql -U postgres \
   -d final_streaming_valentina -P pager=off < query.sql
 ```
 
-Spark agrupa las lecturas en ventanas de un minuto por ubicación, con un
-watermark de 30 segundos. Cada microbatch escribe por JDBC en
-`sensor_summary_stage` y después actualiza `sensor_summary` mediante
-`INSERT ... ON CONFLICT ... DO UPDATE`.
+Spark groups the readings in one-minute windows by location, with a 30-second
+watermark. Each microbatch writes to `sensor_summary_stage` through JDBC.
+An `INSERT ... ON CONFLICT ... DO UPDATE` then updates `sensor_summary`.
